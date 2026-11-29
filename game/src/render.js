@@ -318,22 +318,31 @@ export function createRenderer(canvas) {
     const [f1, f2] = state.fighters;
     ghost1 += (f1.health - ghost1) * 0.06;
     ghost2 += (f2.health - ghost2) * 0.06;
+    // HUD text sits over the world — a bright sun or skyline behind it can wash out the
+    // small accent titles, so every HUD label gets a dark outline first. (The closer
+    // cover camera puts the rooftop sun right behind Bram's title.)
+    function hudText(text, x, y) {
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+      ctx.strokeText(text, x, y);
+      ctx.fillText(text, x, y);
+    }
     // Names and health.
     ctx.textAlign = 'left';
     ctx.font = 'bold 26px sans-serif';
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(f1.def.name, 30, 44);
+    hudText(f1.def.name, 30, 44);
     ctx.font = '14px sans-serif';
     ctx.fillStyle = f1.def.accent;
-    ctx.fillText(f1.def.title, 30, 64);
+    hudText(f1.def.title, 30, 64);
     healthBar(30, 72, 480, f1.health, ghost1, false, f1.def.colour);
     ctx.textAlign = 'right';
     ctx.font = 'bold 26px sans-serif';
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(f2.def.name, 1250, 44);
+    hudText(f2.def.name, 1250, 44);
     ctx.font = '14px sans-serif';
     ctx.fillStyle = f2.def.accent;
-    ctx.fillText(f2.def.title, 1250, 64);
+    hudText(f2.def.title, 1250, 64);
     healthBar(770, 72, 480, f2.health, ghost2, true, f2.def.colour);
     // Round pips.
     for (let i = 0; i < 2; i += 1) {
@@ -361,9 +370,9 @@ export function createRenderer(canvas) {
     // Mode tag and stage name.
     ctx.font = 'bold 13px sans-serif';
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.fillText(ui.cpu ? 'VS CPU' : '2 PLAYERS', 640, 116);
+    hudText(ui.cpu ? 'VS CPU' : '2 PLAYERS', 640, 116);
     ctx.fillStyle = state.stage.accent;
-    ctx.fillText(state.stage.name, 640, 136);
+    hudText(state.stage.name, 640, 136);
   }
 
   function banner(text, sub, scale, colour) {
@@ -388,15 +397,17 @@ export function createRenderer(canvas) {
   }
 
   // The world through the fight camera: zoomed onto the midpoint between the fighters so
-  // they fill the frame, never a small strip under an empty sky.
+  // they fill the frame, never a small strip under an empty sky. Live play uses 1.7x; the
+  // cover shot sets state.coverZoom / state.coverFocusY for a closer frame of the same
+  // fight, and every other screen keeps the 1.7x play camera exactly.
   function drawWorld(state) {
     const [f1, f2] = state.fighters;
-    const scale = 1.7;
+    const scale = state.coverZoom ?? 1.7;
     const halfW = VIEW.width / 2 / scale;
     const halfH = VIEW.height / 2 / scale;
     let cx = (f1.x + f2.x) / 2;
     cx = Math.max(halfW, Math.min(VIEW.width - halfW, cx));
-    let cy = 490;
+    let cy = state.coverFocusY ?? 490;
     cy = Math.max(halfH, Math.min(VIEW.height - halfH, cy));
     if (state.shake > 0.5) {
       cx += (state.random.next() - 0.5) * state.shake;

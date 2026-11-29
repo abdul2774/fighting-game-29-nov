@@ -66,6 +66,9 @@ function landHit(world, idx, key) {
 
 // The cover: a real mid-fight exchange. Both fighters trade under CPU control for a while,
 // then Kira walks in and lands her heavy roundhouse — frozen on the hit, sparks flying.
+// v2 frames it closer (cover camera 2.4x): the fighters fill the frame and the empty sky
+// shrinks to a sliver under the HUD, and the hit is caught a few frames in, with the spark
+// burst spread and the roundhouse still extended.
 function stageClash(world) {
   advance(world, INTRO_STEPS, blankInput, blankInput);
   const [a, b] = world.state.fighters;
@@ -84,7 +87,19 @@ function stageClash(world) {
   world.state.popups = [];
   world.state.particles = [];
   closeDistance(world);
-  landHit(world, 0, 'heavy');
+  // Closer cover camera: same fight, fighters ~60% of the frame height.
+  world.state.coverZoom = 2.4;
+  world.state.coverFocusY = 490;
+  if (landHit(world, 0, 'heavy')) {
+    // Catch the impact a few frames in: an extra burst at the contact point, then step
+    // through the hit-stop so the sparks have spread while the roundhouse is still out.
+    const foe = world.state.fighters[1];
+    const ix = foe.x;
+    const iy = foe.y - foe.def.height * 0.6;
+    world.spark(ix, iy, '#ffffff', 10, 520);
+    world.spark(ix, iy, '#ffe066', 18, 460);
+    for (let i = 0; i < 9; i += 1) world.step(1 / 60, blankInput(), blankInput());
+  }
   return { screen: SCREEN_PLAY };
 }
 
@@ -150,6 +165,9 @@ function stageCpu(world) {
 /** Set `world` to the named scene and return the screen to draw over it. */
 export function stageShot(name, world) {
   world.reset();
+  // The closer cover camera belongs to the cover only; never let it leak into another shot.
+  world.state.coverZoom = undefined;
+  world.state.coverFocusY = undefined;
   if (name === 'special') return stageSpecial(world);
   if (name === 'winner') return stageWinner(world);
   if (name === 'cpu') return stageCpu(world);
