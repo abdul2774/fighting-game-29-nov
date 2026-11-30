@@ -65,10 +65,10 @@ function landHit(world, idx, key) {
 }
 
 // The cover: a real mid-fight exchange. Both fighters trade under CPU control for a while,
-// then Kira walks in and lands her heavy roundhouse — frozen on the hit, sparks flying.
-// v2 frames it closer (cover camera 2.4x): the fighters fill the frame and the empty sky
-// shrinks to a sliver under the HUD, and the hit is caught a few frames in, with the spark
-// burst spread and the roundhouse still extended.
+// then Kira walks in and lands her special launcher — frozen just as Bram leaves the ground.
+// v3 frames it tighter still (cover camera 2.7x): the fighters fill the frame, the sunset
+// skyline fills the top third, and the hit is caught a few frames in, with the spark burst
+// fresh and Kira's uppercut still extended.
 function stageClash(world) {
   advance(world, INTRO_STEPS, blankInput, blankInput);
   const [a, b] = world.state.fighters;
@@ -87,19 +87,38 @@ function stageClash(world) {
   world.state.popups = [];
   world.state.particles = [];
   closeDistance(world);
-  // Closer cover camera: same fight, fighters ~60% of the frame height.
-  world.state.coverZoom = 2.4;
+  // v3: frame the fighters tight and close together, so Bram's launch stays clear of
+  // the HUD — his head must stay below the health bars, not under them.
+  const kira = world.state.fighters[0];
+  const bram = world.state.fighters[1];
+  bram.x = kira.x + 66;
+  bram.facing = -1;
+  kira.facing = 1;
+  // Tighter cover camera (v2: 2.4x): fighters ~70% of the frame height, and the
+  // sunset skyline fills the top third instead of dead sky. Focus low enough that
+  // Bram's launched head stays on-frame (focusY 500 clipped his mohawk).
+  world.state.coverZoom = 2.7;
   world.state.coverFocusY = 490;
-  if (landHit(world, 0, 'heavy')) {
-    // Catch the impact a few frames in: an extra burst at the contact point, then step
-    // through the hit-stop so the sparks have spread while the roundhouse is still out.
-    const foe = world.state.fighters[1];
-    const ix = foe.x;
-    const iy = foe.y - foe.def.height * 0.6;
-    world.spark(ix, iy, '#ffffff', 10, 520);
-    world.spark(ix, iy, '#ffe066', 18, 460);
-    for (let i = 0; i < 9; i += 1) world.step(1 / 60, blankInput(), blankInput());
+  // Peak impact: Kira's special launcher, frozen just as Bram leaves the ground —
+  // mid-launch, mid-strike, spark burst fresh.
+  if (!landHit(world, 0, 'special')) {
+    closeDistance(world);
+    landHit(world, 0, 'special');
   }
+  // Step through the 10-frame hit-stop, then two frames of the launch so Bram is
+  // clearly airborne but his head stays on-frame. Undo the knockback drift so the
+  // frame stays tight, then a fresh spark burst at the contact point and one
+  // spread frame so the burst reads instead of sitting as a blob.
+  for (let i = 0; i < 12; i += 1) world.step(1 / 60, blankInput(), blankInput());
+  bram.x = kira.x + 66;
+  const ix = bram.x;
+  const iy = bram.y - bram.def.height * 0.6;
+  world.spark(ix, iy, '#ffffff', 10, 520);
+  world.spark(ix, iy, '#ffe066', 18, 460);
+  world.step(1 / 60, blankInput(), blankInput());
+  bram.x = kira.x + 66;
+  // No popup text in the cover: 'LAUNCH!' would sit under the timer/health bars.
+  world.state.popups = [];
   return { screen: SCREEN_PLAY };
 }
 
